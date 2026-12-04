@@ -5,6 +5,8 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import javax.sql.DataSource;
 import java.sql.Connection;
@@ -35,10 +37,7 @@ public class GettingStartedApplication {
     String database(Map<String, Object> model) throws SQLException {
         System.out.println("Will accessed /database");
         try (Connection connection = dataSource.getConnection()) {
-            try (Statement statement = connection.createStatement()) {
-                statement.executeUpdate("CREATE TABLE IF NOT EXISTS table_timestamp_and_random_string "
-                        + "(tick timestamp, random_string varchar(50))");
-            }
+            ensureTableExists(connection);
 
             try (PreparedStatement insert = connection.prepareStatement(
                     "INSERT INTO table_timestamp_and_random_string (tick, random_string) VALUES (now(), ?)")) {
@@ -58,6 +57,39 @@ public class GettingStartedApplication {
 
             model.put("records", output);
             return "database";
+        }
+    }
+
+    @GetMapping("/dbinput")
+    String dbinput() {
+        return "dbinput";
+    }
+
+    @PostMapping("/dbinput")
+    String addDbInput(@RequestParam("userInput") String userInput, Map<String, Object> model)
+            throws SQLException {
+        if (userInput.isBlank() || userInput.codePointCount(0, userInput.length()) > 50) {
+            model.put("error", "Enter between 1 and 50 characters.");
+            model.put("userInput", userInput);
+            return "dbinput";
+        }
+
+        try (Connection connection = dataSource.getConnection()) {
+            ensureTableExists(connection);
+            try (PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO table_timestamp_and_random_string (tick, random_string) VALUES (now(), ?)")) {
+                insert.setString(1, userInput);
+                insert.executeUpdate();
+            }
+        }
+
+        return "redirect:/database";
+    }
+
+    private void ensureTableExists(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.executeUpdate("CREATE TABLE IF NOT EXISTS table_timestamp_and_random_string "
+                    + "(tick timestamp, random_string varchar(50))");
         }
     }
 
